@@ -1,0 +1,61 @@
+[
+	{
+		"feature": "compiler-modal",
+		"caption": "Preview compiled CLAUDE.md rules with live line and token budgets, source count, and target pills.",
+		"note": "001-architecture.md",
+		"commands": ["agent-rules-compiler:open-rules-compiler"],
+		"wait": 900,
+		"after": "document.querySelector('.modal-close-button')?.click()"
+	},
+	{
+		"feature": "compiled-output",
+		"caption": "Compiled CLAUDE.md written atomically into the vault with priority-sorted sections and wikilink attribution.",
+		"note": "001-architecture.md",
+		"commands": ["agent-rules-compiler:open-rules-compiler"],
+		"eval": "setTimeout(() => { document.querySelector('.arc-modal .arc-write-btn')?.click(); }, 300); void 0;",
+		"wait": 1200,
+		"after": "app.workspace.openLinkText('CLAUDE.md', ''); void 0;"
+	},
+	{
+		"feature": "settings-panel",
+		"caption": "Configure rule discovery, line and token budgets, Pro multi-target outputs, and project profiles in Settings.",
+		"note": "001-architecture.md",
+		"eval": "app.setting.open(); app.setting.openTabById('agent-rules-compiler'); void 0;",
+		"wait": 800,
+		"after": "app.setting.close(); void 0;"
+	},
+	{
+		"feature": "what-pro-adds",
+		"caption": "Test multi-target output, project profiles, drift diff, and auto-recompile in What Pro adds.",
+		"note": "001-architecture.md",
+		"commands": ["agent-rules-compiler:what-pro-adds"],
+		"wait": 800,
+		"after": "document.querySelector('.modal-close-button')?.click()"
+	},
+	{
+		"feature": "demo",
+		"caption": "Open Agent Rules Compiler, inspect the live token budget and compiled preview, and write CLAUDE.md atomically.",
+		"frames": [
+			{
+				"note": "001-architecture.md",
+				"hold": 900
+			},
+			{
+				"commands": ["agent-rules-compiler:open-rules-compiler"],
+				"hold": 1200
+			},
+			{
+				"eval": "document.querySelector('.arc-modal button[data-target=\"agents\"]')?.click();",
+				"hold": 1100
+			},
+			{
+				"eval": "document.querySelector('.arc-modal button[data-target=\"claude\"]')?.click();",
+				"hold": 900
+			},
+			{
+				"eval": "document.querySelector('.arc-modal .arc-write-btn')?.click();",
+				"hold": 1300
+			}
+		]
+	}
+]

@@ -1,0 +1,20 @@
+{
+	"id": "agent-rules-compiler",
+	"name": "Agent Rules Compiler",
+	"version": "1.0.0",
+	"changes": [],
+	"tip": "Add agent_rule: true to the frontmatter of your key ADR notes or tag them #agent-rule, then run Compile agent rules to build a lean, token-budgeted CLAUDE.md.",
+	"thanks": "Hi, I am Michael, a solo developer in Poland. Agent Rules Compiler is one of over 170 small plugins that I make. Thank you for trying it in your vault.",
+	"related": [
+		{
+			"id": "agent-prompt-templates",
+			"name": "Agent Prompt Templates",
+			"blurb": "Store and expand reusable AI agent prompt templates with vault variables."
+		},
+		{
+			"id": "vault-schema-guard",
+			"name": "Vault Schema Guard",
+			"blurb": "Validate note frontmatter against folder and tag schemas before agents read your vault."
+		}
+	]
+}
