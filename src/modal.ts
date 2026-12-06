@@ -54,6 +54,9 @@ export class RulesCompilerModal extends Modal {
 	onClose(): void {
 		this.isClosed = true;
 		this.targetButtons = [];
+		this.statusEl = null;
+		this.previewEl = null;
+		this.writeAllBtn = null;
 		this.contentEl.empty();
 	}
 
@@ -64,7 +67,9 @@ export class RulesCompilerModal extends Modal {
 
 	private syncTargetButtons(): void {
 		for (const el of this.targetButtons) {
-			el.toggleClass('is-active', el.getAttribute('data-target') === this.selectedTarget);
+			const active = el.getAttribute('data-target') === this.selectedTarget;
+			el.toggleClass('is-active', active);
+			el.setAttr('aria-pressed', active ? 'true' : 'false');
 		}
 	}
 
@@ -100,10 +105,16 @@ export class RulesCompilerModal extends Modal {
 		];
 		this.targetButtons = [];
 		for (const item of targets) {
+			const isSelected = this.selectedTarget === item.id;
 			const btn = targetRow.createEl('button', {
 				text: item.label,
-				cls: `arc-pill ${this.selectedTarget === item.id ? 'is-active' : ''}`,
-				attr: { type: 'button', 'data-target': item.id },
+				cls: `arc-pill ${isSelected ? 'is-active' : ''}`,
+				attr: {
+					type: 'button',
+					'data-target': item.id,
+					'aria-pressed': isSelected ? 'true' : 'false',
+					'aria-label': `Compile target ${item.label}`,
+				},
 			});
 			this.targetButtons.push(btn);
 			btn.addEventListener('click', () => {
@@ -120,7 +131,10 @@ export class RulesCompilerModal extends Modal {
 		// Pro profile selector
 		const profileGroup = controls.createDiv({ cls: 'arc-control-group' });
 		profileGroup.createSpan({ cls: 'arc-label', text: 'Project profile (Pro)' });
-		const profileSelect = profileGroup.createEl('select', { cls: 'dropdown arc-profile-select' });
+		const profileSelect = profileGroup.createEl('select', {
+			cls: 'dropdown arc-profile-select',
+			attr: { 'aria-label': 'Select project profile' },
+		});
 		profileSelect.createEl('option', { value: '', text: 'Default vault discovery' });
 		for (const p of this.plugin.settings.profiles) {
 			profileSelect.createEl('option', { value: p.id, text: p.name });
@@ -143,19 +157,32 @@ export class RulesCompilerModal extends Modal {
 		});
 
 		// Budget status bar
-		this.statusEl = contentEl.createDiv({ cls: 'arc-budget-bar' });
+		this.statusEl = contentEl.createDiv({
+			cls: 'arc-budget-bar',
+			attr: { role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true' },
+		});
 
 		// Preview / Drift diff tabs
-		const tabRow = contentEl.createDiv({ cls: 'arc-tab-row' });
+		const tabRow = contentEl.createDiv({ cls: 'arc-tab-row', attr: { role: 'tablist', 'aria-label': 'Output preview mode' } });
 		const compiledTabBtn = tabRow.createEl('button', {
 			text: 'Compiled preview',
 			cls: `arc-tab ${this.activeTab === 'compiled' ? 'is-active' : ''}`,
-			attr: { type: 'button', 'data-tab': 'compiled' },
+			attr: {
+				type: 'button',
+				role: 'tab',
+				'data-tab': 'compiled',
+				'aria-selected': this.activeTab === 'compiled' ? 'true' : 'false',
+			},
 		});
 		const diffTabBtn = tabRow.createEl('button', {
 			text: 'Drift diff (Pro)',
 			cls: `arc-tab ${this.activeTab === 'diff' ? 'is-active' : ''}`,
-			attr: { type: 'button', 'data-tab': 'diff' },
+			attr: {
+				type: 'button',
+				role: 'tab',
+				'data-tab': 'diff',
+				'aria-selected': this.activeTab === 'diff' ? 'true' : 'false',
+			},
 		});
 
 		const switchTab = (next: PreviewTab) => {
@@ -165,11 +192,23 @@ export class RulesCompilerModal extends Modal {
 			}
 			this.activeTab = next;
 			compiledTabBtn.toggleClass('is-active', next === 'compiled');
+			compiledTabBtn.setAttr('aria-selected', next === 'compiled' ? 'true' : 'false');
 			diffTabBtn.toggleClass('is-active', next === 'diff');
+			diffTabBtn.setAttr('aria-selected', next === 'diff' ? 'true' : 'false');
 			this.renderStatusAndPreview();
 		};
 		compiledTabBtn.addEventListener('click', () => switchTab('compiled'));
 		diffTabBtn.addEventListener('click', () => switchTab('diff'));
+		const onTabKeydown = (ev: KeyboardEvent) => {
+			if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') {
+				ev.preventDefault();
+				const next: PreviewTab = this.activeTab === 'compiled' ? 'diff' : 'compiled';
+				switchTab(next);
+				(next === 'compiled' ? compiledTabBtn : diffTabBtn).focus();
+			}
+		};
+		compiledTabBtn.addEventListener('keydown', onTabKeydown);
+		diffTabBtn.addEventListener('keydown', onTabKeydown);
 
 		this.previewEl = contentEl.createDiv({ cls: 'arc-preview-wrap' });
 
@@ -323,7 +362,11 @@ export async function readExistingVaultFile(app: App, rawPath: string): Promise<
 	if (!path) return '';
 	const file = app.vault.getAbstractFileByPath(path);
 	if (file instanceof TFile) {
-		return await app.vault.read(file);
+		try {
+			return await app.vault.read(file);
+		} catch {
+			return '';
+		}
 	}
 	// Hidden dotfolders/dotfiles such as .cursor/rules/*.mdc are not indexed by getAbstractFileByPath.
 	if (hasHiddenPathSegment(path)) {

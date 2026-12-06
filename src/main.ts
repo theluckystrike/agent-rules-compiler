@@ -223,7 +223,12 @@ export default class AgentRulesCompilerPlugin extends Plugin {
 				}
 			}
 			const frontmatter = cache?.frontmatter ? { ...cache.frontmatter } : undefined;
-			const content = await this.app.vault.cachedRead(file);
+			let content: string;
+			try {
+				content = await this.app.vault.cachedRead(file);
+			} catch {
+				continue;
+			}
 			const candidate: RuleSourceNote = {
 				path: file.path,
 				title: file.basename,

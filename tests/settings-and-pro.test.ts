@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS, normalizeSettings, resolveActiveTargets } from '../src/settings';
-import { PLUGIN_ID, PRO_UI, proGoUrl } from '../src/pro';
+import { PLUGIN_ID, PRO_UI, SPONSORS, proGoUrl } from '../src/pro';
 import { PRO_FEATURES } from '../src/pro-features';
+import { PRO_VALUE_HEADLINE } from '../src/license/pro-value-card';
+import { TIER2_CUTOFF_MS, monthlySponsorUrl, sponsorUrl } from '../src/license/github';
 
 describe('settings normalization and Pro wiring', () => {
 	it('normalizes missing, out-of-range, and hand-edited settings safely', () => {
@@ -65,5 +67,16 @@ describe('settings normalization and Pro wiring', () => {
 		expect(proGoUrl('compiler-modal')).toBe(`https://notemods.com/pro/go?p=${PLUGIN_ID}&s=compiler-modal`);
 		expect(PRO_UI.proSummary.length).toBeGreaterThan(20);
 		expect(PRO_FEATURES).toHaveLength(4);
+	});
+
+	it('exposes 278+ Pro value headline and dual $29 lifetime + $9/mo recurring checkout URLs', () => {
+		expect(PRO_VALUE_HEADLINE).toContain('278+');
+		expect(TIER2_CUTOFF_MS).toBe(Date.parse('2026-12-04T00:00:00Z'));
+		const oneTime = sponsorUrl({ ...SPONSORS, source: PLUGIN_ID }, 'all');
+		const monthly = monthlySponsorUrl({ ...SPONSORS, source: PLUGIN_ID }, 'all');
+		expect(oneTime).toContain('tier_id=690565');
+		expect(oneTime).toContain('frequency=one-time');
+		expect(monthly).toContain('tier_id=690564');
+		expect(monthly).toContain('frequency=recurring');
 	});
 });

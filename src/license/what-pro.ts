@@ -4,7 +4,7 @@
 // It never opens by itself. Only a command, a button in the settings or the link in the Pro notice opens it.
 // A demo runs only after a click on "Try it", draws into the window and never writes to a vault file.
 import { Modal, Setting, type App, Notice, type SettingDefinition, type SettingDefinitionItem } from 'obsidian';
-import { COPY_TAG, sponsorUrl, type SponsorsConfig } from './github';
+import { COPY_TAG, monthlySponsorUrl, sponsorUrl, type SponsorsConfig } from './github';
 import { CATALOG_TEXT, fillAccountSetting, proNoticeKind, showProNotice, sponsorsSettingItems, START_TRIAL_TEXT, trialStartedText, trialText, type SponsorsUiOptions } from './github-obsidian';
 import type { SponsorsManager } from './sponsors';
 
@@ -170,6 +170,7 @@ export class WhatProModal extends Modal {
 		contentEl.createEl('p', { text: WHAT_PRO_DEMO_NOTE, cls: 'setting-item-description' });
 		if (model.priceText !== null && model.sponsorUrl !== null && model.sponsorText !== null) {
 			const url = model.sponsorUrl;
+			const monthlyUrl = monthlySponsorUrl({ ...this.sponsors, source: whatProSource(this.cfg.pluginId) }, COPY_TAG);
 			const price = new Setting(contentEl)
 				.setName('Price')
 				.setDesc(model.catalogText ? `${model.priceText} ${model.catalogText}` : model.priceText)
@@ -179,6 +180,11 @@ export class WhatProModal extends Modal {
 						.setButtonText(model.sponsorText ?? '')
 						.setCta()
 						.onClick(() => openUrl(url)),
+				)
+				.addButton((b) =>
+					b
+						.setButtonText(`Sponsor $${this.sponsors.minMonthlyUsd}/mo`)
+						.onClick(() => openUrl(monthlyUrl)),
 				);
 			const pro = this.pro;
 			if (pro && typeof pro.trialAvailable === 'function' && pro.trialAvailable()) {

@@ -1,7 +1,7 @@
 {
 	"id": "agent-rules-compiler",
 	"name": "Agent Rules Compiler",
-	"version": "1.0.0",
+	"version": "1.1.0",
 	"changes": [],
 	"tip": "Add agent_rule: true to the frontmatter of your key ADR notes or tag them #agent-rule, then run Compile agent rules to build a lean, token-budgeted CLAUDE.md.",
 	"thanks": "Hi, I am Michael, a solo developer in Poland. Agent Rules Compiler is one of over 170 small plugins that I make. Thank you for trying it in your vault.",

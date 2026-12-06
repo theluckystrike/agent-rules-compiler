@@ -24,7 +24,7 @@ export const SPONSORS: SponsorsConfig = {
 export const PRO_UI = {
 	proSummary:
 		'Pro adds multi-target compilation (CLAUDE.md, AGENTS.md, .cursor/rules/*.mdc, GEMINI.md), project-scoped profiles by tag/folder/property, a live drift diff viewer before overwriting, and auto-recompile on source note changes.',
-	priceText: 'Sponsor $9 a month, or $29 once. When you have paid $29 in total, Pro stays on.',
+	priceText: 'Sponsor $9/mo (cancel anytime) or $29 once for lifetime Pro. When you have paid $29 in total, Pro stays on.',
 };
 
 export const MULTI_TARGET_PRO_LEAD = `Multi-target simultaneous compilation (CLAUDE.md, AGENTS.md, .cursor/rules/*.mdc, GEMINI.md) is a ${PRO_LABEL} feature.`;
