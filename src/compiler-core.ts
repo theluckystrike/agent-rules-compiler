@@ -557,6 +557,7 @@ export function compileRules(notes: readonly RuleSourceNote[], options: CompileO
 	headerParts.push(GENERATED_MARKER);
 
 	const outputLines: string[] = headerParts.join('\n').split('\n');
+	const headerLineCount = outputLines.length;
 	const sections: CompiledRuleSection[] = [];
 	let truncatedCount = 0;
 	let skippedCount = 0;
@@ -639,18 +640,25 @@ export function compileRules(notes: readonly RuleSourceNote[], options: CompileO
 	}
 
 	if (truncatedCount > 0 || skippedCount > 0) {
-		// Close any open fenced code block left by truncation before appending the marker.
-		let openFence: string | null = null;
-		for (const line of outputLines) {
-			const m = line.match(/^\s*(`{3,}|~{3,})/);
-			if (m && m[1]) {
-				if (!openFence) openFence = m[1];
-				else if (openFence[0] === m[1][0]) openFence = null;
+		const findOpenFence = (lines: readonly string[]): string | null => {
+			let fence: string | null = null;
+			for (const line of lines) {
+				const m = line.match(/^\s*(`{3,}|~{3,})/);
+				if (m && m[1]) {
+					if (!fence) fence = m[1];
+					else if (fence[0] === m[1][0]) fence = null;
+				}
 			}
-		}
-		const closingLines = openFence ? [openFence, '', TRUNCATION_MARKER] : ['', TRUNCATION_MARKER];
-		while (outputLines.length + closingLines.length > maxLines && outputLines.length > headerParts.length) {
+			return fence;
+		};
+		// Close any open fenced code block left by truncation before appending the marker,
+		// recomputing fence state if popping lines removes the opening fence itself.
+		let openFence = findOpenFence(outputLines);
+		let closingLines = openFence ? [openFence, '', TRUNCATION_MARKER] : ['', TRUNCATION_MARKER];
+		while (outputLines.length + closingLines.length > maxLines && outputLines.length > headerLineCount) {
 			outputLines.pop();
+			openFence = findOpenFence(outputLines);
+			closingLines = openFence ? [openFence, '', TRUNCATION_MARKER] : ['', TRUNCATION_MARKER];
 		}
 		outputLines.push(...closingLines);
 	}
@@ -738,20 +746,44 @@ export function computeDriftDiff(existingContent: string, compiledContent: strin
 	const b = newText ? newText.split('\n') : [];
 	if (b.length > 0 && b[b.length - 1] === '') b.pop();
 
-	const m = a.length;
-	const n = b.length;
+	// Trim shared prefix and suffix before LCS so large files with localized edits stay fast and accurate.
+	let prefixLen = 0;
+	const minLen = Math.min(a.length, b.length);
+	while (prefixLen < minLen && a[prefixLen] === b[prefixLen]) {
+		prefixLen += 1;
+	}
 
-	// Guard against huge O(m*n) memory on pathological inputs by falling back to simple prefix/suffix diff.
+	let suffixLen = 0;
+	while (
+		suffixLen < minLen - prefixLen &&
+		a[a.length - 1 - suffixLen] === b[b.length - 1 - suffixLen]
+	) {
+		suffixLen += 1;
+	}
+
+	const prefixLines: DiffLine[] = a.slice(0, prefixLen).map((text) => ({ type: 'context', text }));
+	const suffixLines: DiffLine[] = suffixLen > 0
+		? a.slice(a.length - suffixLen).map((text) => ({ type: 'context', text }))
+		: [];
+
+	const midA = a.slice(prefixLen, a.length - suffixLen);
+	const midB = b.slice(prefixLen, b.length - suffixLen);
+	const m = midA.length;
+	const n = midB.length;
+
+	// Guard against huge O(m*n) memory on pathological inputs while preserving shared prefix/suffix context.
 	if (m * n > 250_000) {
 		const diffLines: DiffLine[] = [
-			...a.map((text) => ({ type: 'remove' as const, text })),
-			...b.map((text) => ({ type: 'add' as const, text })),
+			...prefixLines,
+			...midA.map((text) => ({ type: 'remove' as const, text })),
+			...midB.map((text) => ({ type: 'add' as const, text })),
+			...suffixLines,
 		];
 		return {
-			hasDrift: true,
-			addedLines: b.length,
-			removedLines: a.length,
-			unchangedLines: 0,
+			hasDrift: m > 0 || n > 0,
+			addedLines: n,
+			removedLines: m,
+			unchangedLines: prefixLen + suffixLen,
 			lines: diffLines,
 		};
 	}
@@ -759,7 +791,7 @@ export function computeDriftDiff(existingContent: string, compiledContent: strin
 	const dp: number[][] = Array.from({ length: m + 1 }, () => new Array<number>(n + 1).fill(0));
 	for (let i = m - 1; i >= 0; i--) {
 		for (let j = n - 1; j >= 0; j--) {
-			if (a[i] === b[j]) {
+			if (midA[i] === midB[j]) {
 				dp[i]![j] = (dp[i + 1]?.[j + 1] ?? 0) + 1;
 			} else {
 				dp[i]![j] = Math.max(dp[i + 1]?.[j] ?? 0, dp[i]?.[j + 1] ?? 0);
@@ -767,39 +799,40 @@ export function computeDriftDiff(existingContent: string, compiledContent: strin
 		}
 	}
 
-	const lines: DiffLine[] = [];
+	const lines: DiffLine[] = [...prefixLines];
 	let i = 0;
 	let j = 0;
 	let addedLines = 0;
 	let removedLines = 0;
-	let unchangedLines = 0;
+	let unchangedLines = prefixLen + suffixLen;
 
 	while (i < m && j < n) {
-		if (a[i] === b[j]) {
-			lines.push({ type: 'context', text: a[i] ?? '' });
+		if (midA[i] === midB[j]) {
+			lines.push({ type: 'context', text: midA[i] ?? '' });
 			unchangedLines += 1;
 			i += 1;
 			j += 1;
 		} else if ((dp[i + 1]?.[j] ?? 0) >= (dp[i]?.[j + 1] ?? 0)) {
-			lines.push({ type: 'remove', text: a[i] ?? '' });
+			lines.push({ type: 'remove', text: midA[i] ?? '' });
 			removedLines += 1;
 			i += 1;
 		} else {
-			lines.push({ type: 'add', text: b[j] ?? '' });
+			lines.push({ type: 'add', text: midB[j] ?? '' });
 			addedLines += 1;
 			j += 1;
 		}
 	}
 	while (i < m) {
-		lines.push({ type: 'remove', text: a[i] ?? '' });
+		lines.push({ type: 'remove', text: midA[i] ?? '' });
 		removedLines += 1;
 		i += 1;
 	}
 	while (j < n) {
-		lines.push({ type: 'add', text: b[j] ?? '' });
+		lines.push({ type: 'add', text: midB[j] ?? '' });
 		addedLines += 1;
 		j += 1;
 	}
+	lines.push(...suffixLines);
 
 	return {
 		hasDrift: addedLines > 0 || removedLines > 0,

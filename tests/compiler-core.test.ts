@@ -283,4 +283,36 @@ describe('Pro multi-target, Cursor .mdc frontmatter, drift diff, and loop guard'
 		]);
 		expect(tieSorted.map((n) => n.path)).toEqual(['z/Alpha.md', 'a/Same.md', 'b/Same.md']);
 	});
+
+	it('trims shared prefix and suffix in computeDriftDiff so large files with small edits keep accurate context', () => {
+		const prefix = Array.from({ length: 400 }, (_, i) => `- Shared prefix rule ${i + 1}`);
+		const suffix = Array.from({ length: 400 }, (_, i) => `- Shared suffix rule ${i + 1}`);
+		const oldDoc = [...prefix, '- Old middle rule', ...suffix].join('\n');
+		const newDoc = [...prefix, '- New middle rule', ...suffix].join('\n');
+
+		const diff = computeDriftDiff(oldDoc, newDoc);
+		expect(diff.hasDrift).toBe(true);
+		expect(diff.unchangedLines).toBe(800);
+		expect(diff.removedLines).toBe(1);
+		expect(diff.addedLines).toBe(1);
+	});
+
+	it('does not leave stray closing fences when truncation pops an opening fence line', () => {
+		const note: RuleSourceNote = {
+			path: 'ADRs/005-boundary-fence.md',
+			title: 'Boundary Fence',
+			content: 'Line 1\nLine 2\n```ts\nconst x = 1;\nconst y = 2;\n```',
+		};
+		const res = compileRules([note], {
+			target: 'cursor-mdc',
+			maxLines: 14,
+			maxTokens: 2000,
+			includeAttribution: false,
+			cursorGlobs: '**/*.ts',
+		});
+		expect(res.lineCount).toBeLessThanOrEqual(14);
+		expect(res.content).toContain('alwaysApply: true');
+		const fenceCount = (res.content.match(/```/g) ?? []).length;
+		expect(fenceCount % 2).toBe(0);
+	});
 });
